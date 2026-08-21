@@ -61,6 +61,12 @@ func (client HTTPClient) validate() error {
 }
 
 func (client HTTPClient) Submit(ctx context.Context, declaration Declaration) (Decision, error) {
+	if ctx == nil {
+		return Decision{}, fmt.Errorf("%w: customs request context", domain.ErrInvalid)
+	}
+	if err := ctx.Err(); err != nil {
+		return Decision{}, err
+	}
 	if err := client.validate(); err != nil {
 		return Decision{}, err
 	}

@@ -10,9 +10,10 @@ import (
 )
 
 type RetryPolicy struct {
-	Attempts int
-	Backoff  time.Duration
-	Maximum  time.Duration
+	Attempts       int
+	Backoff        time.Duration
+	Maximum        time.Duration
+	AttemptTimeout time.Duration
 }
 
 type RetryingGateway struct {
@@ -40,8 +41,17 @@ func (gateway RetryingGateway) Submit(ctx context.Context, declaration Declarati
 		sleep = sleepContext
 	}
 	var lastErr error
+	budget, err := NewAttemptBudget(ctx, attemptTimeout(policy), time.Now().UTC())
+	if err != nil {
+		return Decision{}, err
+	}
+	attemptCtx, cancelAttempt, _, err := budget.Context(ctx, 1)
+	if err != nil {
+		return Decision{}, err
+	}
+	defer cancelAttempt()
 	for attempt := 1; attempt <= policy.Attempts; attempt++ {
-		decision, err := gateway.Next.Submit(ctx, declaration)
+		decision, err := gateway.Next.Submit(attemptCtx, declaration)
 		if err == nil {
 			return decision, nil
 		}
